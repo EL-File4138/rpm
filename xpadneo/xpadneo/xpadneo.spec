@@ -2,7 +2,7 @@
 %global forgeurl https://github.com/atar-axis/xpadneo
 
 Name: xpadneo
-Version: 0.10.5
+Version: 0.10.6
 Release: 1%{?dist}
 Summary: Advanced linux driver for Xbox One Wireless Gamepad
 BuildArch: noarch
@@ -40,6 +40,9 @@ install -Dpm 0644 hid-xpadneo/etc-udev-rules.d/70-xpadneo-disable-hidraw.rules %
 %{_udevrulesdir}/70-xpadneo-disable-hidraw.rules
 
 %changelog
+* Fri Dec 25 2026 github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> - 0.10.6-1
+- Update to version 0.10.6.
+
 * Thu Nov 05 2026 Matrew File <elfile4138@elfile4138.moe> - 0.10.5-1
 - Update to version 0.10.5
 - Package the hidraw access udev rule

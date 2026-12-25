@@ -3,7 +3,7 @@
 %global forgeurl https://github.com/atar-axis/xpadneo
 
 Name: xpadneo-kmod
-Version: 0.10.5
+Version: 0.10.6
 Release: 1%{?dist}
 Summary: Advanced linux driver for Xbox One Wireless Gamepad
 
@@ -58,6 +58,9 @@ done
 %{?akmod_install}
 
 %changelog
+* Fri Dec 25 2026 github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> - 0.10.6-1
+- Update to version 0.10.6.
+
 * Thu Nov 05 2026 Matrew File <elfile4138@elfile4138.moe> - 0.10.5-1
 - Update to version 0.10.5
 
