@@ -11,6 +11,10 @@ import rpm
 
 
 PACKAGES = {
+    "tailscale-kernel-peerapi": (
+        "master",
+        ("tailscale-kernel-peerapi/tailscale-kernel-peerapi.spec",),
+    ),
     "zotero": ("master", ("zotero/zotero.spec",)),
     "zotero-src": ("master", ("zotero-src/zotero.spec",)),
     "xpadneo": (
@@ -61,6 +65,19 @@ def field(text, name):
 
 def update_specs(root, package, version):
     version = normalize_version(package, version)
+    if package == "tailscale-kernel-peerapi":
+        text = (root / PACKAGES[package][1][0]).read_text()
+        pins = re.findall(
+            r"^%global upstream ([0-9]+\.[0-9]+\.[0-9]+)$", text, re.MULTILINE
+        )
+        if len(pins) != 1:
+            raise ValueError("Expected one Tailscale upstream version pin")
+        if rpm.labelCompare(("0", version, "0"), ("0", pins[0], "0")) > 0:
+            raise ValueError(
+                f"Tailscale {version} requires review: refresh upstream, toolrev and both "
+                "SHA-256 pins, review kernel-peerapi.patch, then run build.sh before publishing"
+            )
+        return False
     if package == "zotero-src":
         # Source releases require reviewed recursive pins and offline archives;
         # changing Version alone would silently build the previous source tree.

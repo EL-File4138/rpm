@@ -79,10 +79,26 @@ class UpdateReleaseTests(unittest.TestCase):
         self.assertEqual(path.read_text(), original.replace(current, "99.0~rc1", 1))
         self.assertTrue(release.update_specs(self.root, "aegisub", "99.0"))
 
+    def test_tailscale_dispatch_requires_review(self):
+        package = "tailscale-kernel-peerapi"
+        event = {"client_payload": {"package": package, "version": "v99.0.1"}}
+        self.assertEqual(
+            release.resolve_event("repository_dispatch", event),
+            (package, "99.0.1", "master"),
+        )
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, "requires review"):
+            release.update_specs(self.root, package, "99.0.1")
+        self.assertEqual(before, self.snapshot())
+
     def test_duplicates_and_older_versions_do_not_write(self):
         for package, (_, paths) in release.PACKAGES.items():
             with self.subTest(package=package):
-                current = release.field((self.root / paths[0]).read_text(), "Version")[2]
+                text = (self.root / paths[0]).read_text()
+                if package == "tailscale-kernel-peerapi":
+                    current = text.split("%global upstream ")[1].splitlines()[0]
+                else:
+                    current = release.field(text, "Version")[2]
                 before = self.snapshot()
                 self.assertFalse(release.update_specs(self.root, package, current))
                 self.assertFalse(release.update_specs(self.root, package, "0.0.1"))

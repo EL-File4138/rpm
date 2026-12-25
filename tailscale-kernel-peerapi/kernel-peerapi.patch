@@ -1,0 +1,178 @@
+diff --git a/ipn/ipnlocal/kernel_peerapi_test.go b/ipn/ipnlocal/kernel_peerapi_test.go
+new file mode 100644
+index 0000000..fa4117c
+--- /dev/null
++++ b/ipn/ipnlocal/kernel_peerapi_test.go
+@@ -0,0 +1,26 @@
++package ipnlocal
++
++import (
++	"net/netip"
++	"testing"
++)
++
++func TestKernelPeerAPI(t *testing.T) {
++	var b LocalBackend
++	dst := netip.MustParseAddrPort("192.0.2.1:45678")
++	for _, kernel := range []bool{false, true} {
++		b.peerAPIPorts.Store(map[netip.Addr]peerAPIEndpoint{dst.Addr(): {dst.Port(), kernel}})
++		if b.KernelPeerAPI(dst) != kernel ||
++			b.KernelPeerAPI(netip.AddrPortFrom(dst.Addr(), dst.Port()+1)) ||
++			b.KernelPeerAPI(netip.AddrPortFrom(dst.Addr().Next(), dst.Port())) {
++			t.Fatalf("incorrect kernel selection for kernel=%v", kernel)
++		}
++		if port, ok := b.GetPeerAPIPort(dst.Addr()); !ok || port != dst.Port() {
++			t.Fatal("advertised port changed")
++		}
++	}
++	b.peerAPIPorts.Store(nil)
++	if b.KernelPeerAPI(dst) {
++		t.Fatal("closed listener selected")
++	}
++}
+diff --git a/ipn/ipnlocal/local.go b/ipn/ipnlocal/local.go
+index 2f6e1cd..dda2de5 100644
+--- a/ipn/ipnlocal/local.go
++++ b/ipn/ipnlocal/local.go
+@@ -337,7 +337,7 @@ type LocalBackend struct {
+ 	// to prevent state changes while invoking callbacks.
+ 	extHost *ExtensionHost
+ 
+-	peerAPIPorts syncs.AtomicValue[map[netip.Addr]int] // can be read without b.mu held; TODO(nickkhyl): remove or move to nodeBackend?
++	peerAPIPorts syncs.AtomicValue[map[netip.Addr]peerAPIEndpoint]
+ 
+ 	// The mutex protects the following elements.
+ 	mu syncs.Mutex
+@@ -5969,14 +5969,27 @@ func (b *LocalBackend) setPrefsLocked(newp *ipn.Prefs) ipn.PrefsView {
+ 	return prefs
+ }
+ 
++type peerAPIEndpoint struct {
++	port   uint16
++	kernel bool
++}
++
++// KernelPeerAPI reports whether the destination has an active tunnel-bound listener.
++func (b *LocalBackend) KernelPeerAPI(dst netip.AddrPort) bool {
++	ep, ok := b.peerAPIPorts.Load()[dst.Addr()]
++	return ok && ep.port == dst.Port() && ep.kernel
++}
++
++var configureKernelPeerAPI func(net.Listener, int, logger.Logf) bool
++
+ // GetPeerAPIPort returns the port number for the peerapi server
+ // running on the provided IP.
+ func (b *LocalBackend) GetPeerAPIPort(ip netip.Addr) (port uint16, ok bool) {
+ 	if !buildfeatures.HasPeerAPIServer {
+ 		return 0, false
+ 	}
+-	portInt, ok := b.peerAPIPorts.Load()[ip]
+-	return uint16(portInt), ok
++	ep, ok := b.peerAPIPorts.Load()[ip]
++	return ep.port, ok
+ }
+ 
+ // handlePeerAPIConn serves an already-accepted connection c.
+@@ -6848,11 +6861,12 @@ func (b *LocalBackend) initPeerAPIListenerLocked() {
+ 	b.peerAPIServer = ps
+ 
+ 	isNetstack := b.sys.IsNetstack()
+-	peerAPIPorts := make(map[netip.Addr]int)
++	peerAPIPorts := make(map[netip.Addr]peerAPIEndpoint)
+ 	for i, a := range addrs.All() {
+ 		var ln net.Listener
+ 		var err error
+ 		skipListen := i > 0 && isNetstack
++		var kernel bool
+ 		if !skipListen {
+ 			// We don't care about the error here.  Not all platforms set this.
+ 			// If ps.listen needs it, it will check for zero values and error out.
+@@ -6888,6 +6902,9 @@ func (b *LocalBackend) initPeerAPIListenerLocked() {
+ 				b.logf("[unexpected] peerapi listen(%q) error: %v", a.Addr(), err)
+ 				continue
+ 			}
++			if !isNetstack && configureKernelPeerAPI != nil && tsIfIndex > 0 {
++				kernel = configureKernelPeerAPI(ln, tsIfIndex, b.logf)
++			}
+ 		}
+ 		pln := &peerAPIListener{
+ 			ps: ps,
+@@ -6904,7 +6921,7 @@ func (b *LocalBackend) initPeerAPIListenerLocked() {
+ 		b.logf("peerapi: serving on %s", pln.urlStr)
+ 		go pln.serve()
+ 		b.peerAPIListeners = append(b.peerAPIListeners, pln)
+-		peerAPIPorts[a.Addr()] = pln.port
++		peerAPIPorts[a.Addr()] = peerAPIEndpoint{uint16(pln.port), kernel}
+ 	}
+ 	b.peerAPIPorts.Store(peerAPIPorts)
+ 
+diff --git a/ipn/ipnlocal/peerapi_linux.go b/ipn/ipnlocal/peerapi_linux.go
+index 9c69cda..9f10ffb 100644
+--- a/ipn/ipnlocal/peerapi_linux.go
++++ b/ipn/ipnlocal/peerapi_linux.go
+@@ -9,11 +9,43 @@
+ 	"net"
+ 	"net/netip"
+ 
++	"golang.org/x/sys/unix"
+ 	"tailscale.com/net/netns"
++	"tailscale.com/types/logger"
+ )
+ 
+ func init() {
+ 	initListenConfig = initListenConfigTun
++	configureKernelPeerAPI = enableKernelPeerAPI
++}
++
++// Leave netstack in charge unless the real listener is bound to the tunnel
++// and Linux can pass BBR on to accepted sockets.
++func enableKernelPeerAPI(ln net.Listener, index int, logf logger.Logf) bool {
++	tcp, ok := ln.(*net.TCPListener)
++	if !ok {
++		return false
++	}
++	iface, err := net.InterfaceByIndex(index)
++	if err != nil || iface.Name == "lo" {
++		return false
++	}
++	raw, err := tcp.SyscallConn()
++	if err != nil {
++		return false
++	}
++	var enabled bool
++	err = raw.Control(func(fd uintptr) {
++		device, err := unix.GetsockoptString(int(fd), unix.SOL_SOCKET, unix.SO_BINDTODEVICE)
++		if err == nil && device == iface.Name {
++			enabled = unix.SetsockoptString(int(fd), unix.IPPROTO_TCP, unix.TCP_CONGESTION, "bbr") == nil
++		}
++	})
++	if err != nil || !enabled {
++		return false
++	}
++	logf("peerapi: kernel BBR on %v", tcp.Addr())
++	return true
+ }
+ 
+ // initListenConfigTun binds the peerapi listener to the tunnel interface
+diff --git a/wgengine/netstack/netstack.go b/wgengine/netstack/netstack.go
+index de27614..82d9067 100644
+--- a/wgengine/netstack/netstack.go
++++ b/wgengine/netstack/netstack.go
+@@ -1296,7 +1296,7 @@ func (ns *Impl) peerAPIPortAtomic(ip netip.Addr) *atomic.Uint32 {
+ // shouldProcessInbound reports whether an inbound packet (a packet from a
+ // WireGuard peer) should be handled by netstack.
+ func (ns *Impl) shouldProcessInbound(p *packet.Parsed, t *tstun.Wrapper) bool {
+-	// Handle incoming peerapi connections in netstack.
++	// Use netstack unless the tunnel-bound PeerAPI listener has BBR.
+ 	dstIP := p.Dst.Addr()
+ 	isLocal := ns.isLocalIP(dstIP)
+ 	isService := ns.isVIPServiceIP(dstIP)
+@@ -1315,7 +1315,7 @@ func (ns *Impl) shouldProcessInbound(p *packet.Parsed, t *tstun.Wrapper) bool {
+ 		}
+ 		dport := p.Dst.Port()
+ 		if dport == peerAPIPort {
+-			return true
++			return ns.ProcessLocalIPs || !ns.lb.KernelPeerAPI(p.Dst)
+ 		}
+ 		// Also handle SSH connections, webserver, etc, if enabled:
+ 		if ns.lb.ShouldInterceptTCPPort(dport) {

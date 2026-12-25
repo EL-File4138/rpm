@@ -9,7 +9,7 @@ on:
         description: Package to update
         required: true
         type: choice
-        options: [zotero, zotero-src, xpadneo, aegisub]
+        options: [zotero, zotero-src, xpadneo, aegisub, tailscale-kernel-peerapi]
       version:
         description: Upstream version (optional leading v)
         required: true

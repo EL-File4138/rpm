@@ -1,0 +1,30 @@
+name: tailscale-kernel-peerapi
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: [tailscale-kernel-peerapi/**]
+permissions:
+  contents: read
+jobs:
+  copr:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    container: fedora:44
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install source packaging tools
+        run: dnf -y install rpm-build copr-cli curl-minimal tar gzip patch git-core
+      - name: Stage reviewed inputs and build source RPM
+        run: bash tailscale-kernel-peerapi/build.sh --srpm "$GITHUB_WORKSPACE/srpms"
+      - name: Submit CentOS Stream 9 build
+        shell: bash
+        run: |
+          config=$(mktemp)
+          trap 'rm -f "$config"' EXIT
+          printf '%s' "$COPR_CLI_CONFIG" > "$config"
+          copr-cli --config "$config" build -r centos-stream-9-x86_64 el-file4138/tailscale-kernel-peerapi srpms/*.src.rpm
+        env:
+          COPR_CLI_CONFIG: ${{ secrets.COPR_CLI_CONFIG }}
