@@ -27,7 +27,7 @@ src=tailscale-$version.tar.gz
 curl -fLSs --retry 3 "https://github.com/tailscale/tailscale/archive/refs/tags/v$version.tar.gz" -o "$src"
 curl -fLSs --retry 3 "https://github.com/tailscale/go/releases/download/build-$rev/linux-amd64.tar.gz" -o linux-amd64.tar.gz
 sha256sum -c <<EOF
-cf9175a76c7167d0bd11d95b084cd896925ed04c48536df7031004345362e18d  $src
+2d94275c1370e6cf1e759fb292ba2b9907cf96de53094b9af19b12ae52abc38e  $src
 6bf82cdfc71598d1ef4babe8b37b478a2b2e0c4aff6a18e70b34d7e47860680e  linux-amd64.tar.gz
 EOF
 tar xf "$src" -C "$work"

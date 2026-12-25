@@ -2,7 +2,7 @@
 # https://src.fedoraproject.org/rpms/tailscale/raw/rawhide/f/tailscale.spec
 # Upstream generates RPMs directly. Follow release/dist/unixpkgs/pkgs.go
 # for daemon paths, dependencies, defaults, system units and scriptlets.
-%global upstream 1.106.6
+%global upstream 1.106.7
 %global toolrev ee691292343f9e120054d09de48b27f42af2af6c
 %global debug_package %{nil}
 
