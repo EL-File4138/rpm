@@ -1,11 +1,13 @@
 """Validate a release notification and update the supported RPM specs."""
 
 import argparse
+import hashlib
 from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
 import re
+import urllib.request
 
 import rpm
 
@@ -63,21 +65,61 @@ def field(text, name):
     return matches[0]
 
 
+def sha256(url):
+    with urllib.request.urlopen(url, timeout=120) as response:
+        return hashlib.file_digest(response, "sha256").hexdigest()
+
+
 def update_specs(root, package, version):
     version = normalize_version(package, version)
     if package == "tailscale-kernel-peerapi":
-        text = (root / PACKAGES[package][1][0]).read_text()
+        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+            raise ValueError("Expected a stable Tailscale version")
+        path = root / PACKAGES[package][1][0]
+        text = path.read_text()
         pins = re.findall(
             r"^%global upstream ([0-9]+\.[0-9]+\.[0-9]+)$", text, re.MULTILINE
         )
         if len(pins) != 1:
             raise ValueError("Expected one Tailscale upstream version pin")
-        if rpm.labelCompare(("0", version, "0"), ("0", pins[0], "0")) > 0:
-            raise ValueError(
-                f"Tailscale {version} requires review: refresh upstream, toolrev and both "
-                "SHA-256 pins, review kernel-peerapi.patch, then run build.sh before publishing"
-            )
-        return False
+        if rpm.labelCompare(("0", version, "0"), ("0", pins[0], "0")) <= 0:
+            return False
+        url = f"https://raw.githubusercontent.com/tailscale/tailscale/v{version}/go.toolchain.rev"
+        with urllib.request.urlopen(url, timeout=30) as response:
+            rev = response.read(128).decode("ascii").strip()
+        if not re.fullmatch("[0-9a-f]{40}", rev):
+            raise ValueError("Invalid Go toolchain revision")
+        text = text.replace(
+            f"%global upstream {pins[0]}", f"%global upstream {version}", 1
+        )
+        text, count = re.subn(
+            r"^%global toolrev [0-9a-f]{40}$",
+            f"%global toolrev {rev}",
+            text,
+            flags=re.M,
+        )
+        if count != 1:
+            raise ValueError("Expected one toolrev pin")
+        release = field(text, "Release")
+        text = text[: release.start(2)] + "1%{?dist}" + text[release.end(2) :]
+        source = sha256(
+            f"https://github.com/tailscale/tailscale/archive/refs/tags/v{version}.tar.gz"
+        )
+        tool = sha256(
+            f"https://github.com/tailscale/go/releases/download/build-{rev}/linux-amd64.tar.gz"
+        )
+        build = path.with_name("build.sh")
+        script, count = re.subn(
+            r"^[0-9a-f]{64}  \$src\n[0-9a-f]{64}  linux-amd64\.tar\.gz$",
+            f"{source}  $src\n{tool}  linux-amd64.tar.gz",
+            build.read_text(),
+            flags=re.M,
+        )
+        if count != 1:
+            raise ValueError("Expected source and toolchain checksums")
+        path.write_text(text)
+        build.write_text(script)
+        return True
     if package == "zotero-src":
         # Source releases require reviewed recursive pins and offline archives;
         # changing Version alone would silently build the previous source tree.
@@ -85,9 +127,14 @@ def update_specs(root, package, version):
         if rpm.labelCompare(("0", version, "0"), ("0", current, "0")) <= 0:
             return False
         import json
-        manifest = json.loads((root / "zotero-src/sources/release-inputs.json").read_text())
+
+        manifest = json.loads(
+            (root / "zotero-src/sources/release-inputs.json").read_text()
+        )
         if manifest["version"] != version:
-            raise ValueError("Source release inputs must be prepared and reviewed before updating Version")
+            raise ValueError(
+                "Source release inputs must be prepared and reviewed before updating Version"
+            )
     updates = []
     for relative in PACKAGES[package][1]:
         path = root / relative
@@ -98,18 +145,20 @@ def update_specs(root, package, version):
             return False  # A delayed notification must never downgrade either spec.
         if comparison == 0:
             continue
-        text = text[:current.start(2)] + version + text[current.end(2):]
+        text = text[: current.start(2)] + version + text[current.end(2) :]
         release = field(text, "Release")
         if release[2] != "%autorelease":
             if not re.fullmatch(r"[0-9]+%\{\?dist\}", release[2]):
                 raise ValueError(f"Unsupported Release field in {relative}")
-            text = text[:release.start(2)] + "1%{?dist}" + text[release.end(2):]
+            text = text[: release.start(2)] + "1%{?dist}" + text[release.end(2) :]
         if not re.search(r"^%autochangelog\s*$", text, re.MULTILINE):
             if release[2] == "%autorelease":
                 raise ValueError("Automatic releases require an automatic changelog")
             date = datetime.now(timezone.utc).strftime("%a %b %d %Y")
             entry = f"* {date} {BOT} - {version}-1\n- Update to version {version}.\n\n"
-            text, count = re.subn(r"^%changelog\n", lambda m: m[0] + entry, text, flags=re.MULTILINE)
+            text, count = re.subn(
+                r"^%changelog\n", lambda m: m[0] + entry, text, flags=re.MULTILINE
+            )
             if count != 1:
                 raise ValueError(f"Expected one changelog in {relative}")
         updates.append((path, text))

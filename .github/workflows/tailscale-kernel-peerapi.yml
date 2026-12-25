@@ -1,5 +1,13 @@
 name: tailscale-kernel-peerapi
 on:
+  workflow_call:
+    inputs:
+      commit:
+        required: true
+        type: string
+    secrets:
+      COPR_CLI_CONFIG:
+        required: true
   workflow_dispatch:
   push:
     branches: [master]
@@ -14,10 +22,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.commit || github.sha }}
           persist-credentials: false
       - name: Install source packaging tools
         run: dnf -y install rpm-build copr-cli curl-minimal tar gzip patch git-core
-      - name: Stage reviewed inputs and build source RPM
+      - name: Verify release inputs and build source RPM
         run: bash tailscale-kernel-peerapi/build.sh --srpm "$GITHUB_WORKSPACE/srpms"
       - name: Submit CentOS Stream 9 build
         shell: bash

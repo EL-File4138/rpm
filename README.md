@@ -18,13 +18,12 @@ Updates run one at a time, with up to 100 pending runs queued through
 | `zotero-src` | `master` | `zotero-src/zotero.spec` (reviewed source inputs required) |
 | `xpadneo` | `master` | Both xpadneo and xpadneo-kmod specs |
 | `aegisub` | `aegisub-next` | `aegisub/aegisub.spec` |
-| `tailscale-kernel-peerapi` | `master` | Review only: `tailscale-kernel-peerapi/tailscale-kernel-peerapi.spec` |
+| `tailscale-kernel-peerapi` | `master` | `tailscale-kernel-peerapi/tailscale-kernel-peerapi.spec` and `build.sh` checksums |
 
-For Tailscale, a newer release fails the update job with a review reminder.
-Check the PeerAPI patch against the new tag, update `upstream` and `toolrev`
-in the spec, reset `Release` to `1%{?dist}`, and refresh both SHA-256 pins in
-`build.sh`. Run `bash tailscale-kernel-peerapi/build.sh` for a local Mock build.
-Pushing the reviewed package directory to `master` or manually running the
+Stable Tailscale releases automatically refresh the upstream version, Go
+toolchain revision and both SHA-256 pins. Publication requires the patch to
+apply and the build and tests to pass. Run `bash tailscale-kernel-peerapi/build.sh`
+for a local Mock build. Pushing changes to the package on `master` or running the
 package workflow on `master` submits a CentOS Stream 9 x86_64 source build to
 `el-file4138/tailscale-kernel-peerapi`. The RPM retains the `tailscale` name.
 

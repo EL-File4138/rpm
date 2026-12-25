@@ -2,6 +2,7 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 SPEC = importlib.util.spec_from_file_location(
@@ -24,25 +25,39 @@ class UpdateReleaseTests(unittest.TestCase):
                 target.write_text((ROOT / relative).read_text())
 
     def snapshot(self):
-        return {p.relative_to(self.root): p.read_text() for p in self.root.rglob("*.spec")}
+        return {
+            p.relative_to(self.root): p.read_text() for p in self.root.rglob("*.spec")
+        }
 
     def test_dispatch_and_manual_inputs(self):
-        for event, key in [("repository_dispatch", "client_payload"), ("workflow_dispatch", "inputs")]:
+        for event, key in [
+            ("repository_dispatch", "client_payload"),
+            ("workflow_dispatch", "inputs"),
+        ]:
             with self.subTest(event=event):
                 self.assertEqual(
-                    release.resolve_event(event, {key: {"package": "aegisub", "version": "v3.5.0-rc1"}}),
+                    release.resolve_event(
+                        event, {key: {"package": "aegisub", "version": "v3.5.0-rc1"}}
+                    ),
                     ("aegisub", "3.5.0~rc1", "aegisub-next"),
                 )
 
     def test_untrusted_payloads_rejected(self):
-        for payload in [None, {}, {"package": []}, {"package": "../zotero", "version": "9.1"},
-                        {"package": "zotero", "version": 10},
-                        {"package": "zotero", "version": "9.1\nbranch=other"},
-                        {"package": "zotero", "version": "$(touch /tmp/injection)"},
-                        {"package": "zotero", "version": "%{lua:print(1)}"},
-                        {"package": "xpadneo", "version": "1.0-rc1"}]:
+        for payload in [
+            None,
+            {},
+            {"package": []},
+            {"package": "../zotero", "version": "9.1"},
+            {"package": "zotero", "version": 10},
+            {"package": "zotero", "version": "9.1\nbranch=other"},
+            {"package": "zotero", "version": "$(touch /tmp/injection)"},
+            {"package": "zotero", "version": "%{lua:print(1)}"},
+            {"package": "xpadneo", "version": "1.0-rc1"},
+        ]:
             with self.subTest(payload=payload), self.assertRaises(ValueError):
-                release.resolve_event("repository_dispatch", {"client_payload": payload})
+                release.resolve_event(
+                    "repository_dispatch", {"client_payload": payload}
+                )
 
     def test_zotero_resets_release_and_prepends_changelog(self):
         path = self.root / "zotero/zotero.spec"
@@ -59,16 +74,18 @@ class UpdateReleaseTests(unittest.TestCase):
     def test_xpadneo_updates_both_specs(self):
         self.assertTrue(release.update_specs(self.root, "xpadneo", "99.0"))
         for relative in release.PACKAGES["xpadneo"][1]:
-            self.assertEqual(release.field((self.root / relative).read_text(), "Version")[2], "99.0")
+            self.assertEqual(
+                release.field((self.root / relative).read_text(), "Version")[2], "99.0"
+            )
 
     def test_source_release_requires_prepared_inputs(self):
         before = self.snapshot()
         with self.assertRaises((ValueError, FileNotFoundError)):
             release.update_specs(self.root, "zotero-src", "99.0")
         self.assertEqual(before, self.snapshot())
-        directory = self.root / 'zotero-src/sources'
+        directory = self.root / "zotero-src/sources"
         directory.mkdir()
-        (directory / 'release-inputs.json').write_text('{"version":"99.0"}')
+        (directory / "release-inputs.json").write_text('{"version":"99.0"}')
         self.assertTrue(release.update_specs(self.root, "zotero-src", "99.0"))
 
     def test_aegisub_preserves_automatic_release_and_changelog(self):
@@ -79,17 +96,34 @@ class UpdateReleaseTests(unittest.TestCase):
         self.assertEqual(path.read_text(), original.replace(current, "99.0~rc1", 1))
         self.assertTrue(release.update_specs(self.root, "aegisub", "99.0"))
 
-    def test_tailscale_dispatch_requires_review(self):
+    def test_tailscale_dispatch_refreshes_pins(self):
         package = "tailscale-kernel-peerapi"
         event = {"client_payload": {"package": package, "version": "v99.0.1"}}
         self.assertEqual(
             release.resolve_event("repository_dispatch", event),
             (package, "99.0.1", "master"),
         )
-        before = self.snapshot()
-        with self.assertRaisesRegex(ValueError, "requires review"):
-            release.update_specs(self.root, package, "99.0.1")
-        self.assertEqual(before, self.snapshot())
+        build = self.root / package / "build.sh"
+        build.write_bytes((ROOT / package / "build.sh").read_bytes())
+        spec = build.with_name(package + ".spec")
+        spec.write_text(spec.read_text().replace("1%{?dist}", "7%{?dist}"))
+        with (
+            patch.object(release.urllib.request, "urlopen") as request,
+            patch.object(release, "sha256", side_effect=["b" * 64, "c" * 64]),
+        ):
+            response = request.return_value.__enter__.return_value
+            response.read.return_value = b"bad revision"
+            before = self.snapshot()
+            with self.assertRaisesRegex(ValueError, "toolchain revision"):
+                release.update_specs(self.root, package, "99.0.1")
+            self.assertEqual(before, self.snapshot())
+            response.read.return_value = b"a" * 40 + b"\n"
+            self.assertTrue(release.update_specs(self.root, package, "99.0.1"))
+        self.assertIn("%global upstream 99.0.1", spec.read_text())
+        self.assertIn("%global toolrev " + "a" * 40, spec.read_text())
+        self.assertEqual(release.field(spec.read_text(), "Release")[2], "1%{?dist}")
+        self.assertIn("b" * 64 + "  $src", build.read_text())
+        self.assertIn("c" * 64 + "  linux-amd64.tar.gz", build.read_text())
 
     def test_duplicates_and_older_versions_do_not_write(self):
         for package, (_, paths) in release.PACKAGES.items():
