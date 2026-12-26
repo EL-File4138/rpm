@@ -3,7 +3,7 @@
 %global __provides_exclude_from ^%{_libdir}/%{name}/.*$
 
 Name:		zotero
-Version:	10.0.10
+Version:	11.0.0
 Release:	1%{?dist}
 Summary:	Zotero desktop application
 
@@ -80,6 +80,9 @@ PY
 %{_datadir}/icons/hicolor/symbolic/apps/zotero-symbolic.svg
 
 %changelog
+* Sat Dec 26 2026 github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> - 11.0.0-1
+- Update to version 11.0.0.
+
 * Fri Dec 04 2026 github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> - 10.0.10-1
 - Update to version 10.0.10.
 
