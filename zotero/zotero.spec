@@ -1,21 +1,27 @@
 %define debug_package %{nil}
-%define __requires_exclude ^(libfreeblpriv3|liblgpllibs|libmozavcodec|libmozavutil|libmozgtk|libmozsandbox|libmozsqlite3|libmozwayland|libnspr4|libnss3|libnssutil3|libplc4|libplds4|libsmime3|libsoftokn3|libssl3|libxul|libgkcodecs)\.so(\(.*\))?$
+%define __requires_exclude ^(libclearkey|libfreeblpriv3|liblgpllibs|libmozavcodec|libmozavutil|libmozgtk|libmozinference|libmozsandbox|libmozsqlite3|libmozwayland|libnspr4|libnss3|libnssutil3|libonnxruntime|libplc4|libplds4|libsmime3|libsoftokn3|libssl3|libxul|libgkcodecs)\.so(\(.*\))?$
 %global __provides_exclude_from ^%{_libdir}/%{name}/.*$
 
 Name:		zotero
 Version:	11.0.0
-Release:	1%{?dist}
+Release:	2%{?dist}
 Summary:	Zotero desktop application
 
 License:	AGPLv3
 URL:		https://www.zotero.org
-Source0:	https://download.zotero.org/client/release/%{version}/Zotero-%{version}_linux-x86_64.tar.xz
+%if "%{version}" == "11.0.0"
+%global linux_version 11.0
+%else
+%global linux_version %{version}
+%endif
+Source0:	https://download.zotero.org/client/release/%{linux_version}/Zotero-%{linux_version}_linux-x86_64.tar.xz
 Source1:        https://raw.githubusercontent.com/zotero/zotero/%{version}/COPYING
 Source2:        policies.json
 Patch0:	    desktop.patch
 
 ExclusiveArch: x86_64
 BuildRequires: desktop-file-utils
+BuildRequires: patchelf
 BuildRequires: python3
 Requires: hicolor-icon-theme
 
@@ -48,6 +54,10 @@ PY
 %install
 mkdir -p %{buildroot}{%{_bindir},%{_libdir}/%{name}}
 cp -a . %{buildroot}%{_libdir}/%{name}/
+onnx=%{buildroot}%{_libdir}/%{name}/libonnxruntime.so
+if [ "$(patchelf --print-rpath "$onnx")" = '$' ]; then
+    patchelf --remove-rpath "$onnx"
+fi
 rm -rf %{buildroot}%{_libdir}/%{name}/rpm-licenses
 ln -s ../%{_lib}/%{name}/%{name} %{buildroot}%{_bindir}/%{name}
 install -Dm644 %{SOURCE2} %{buildroot}%{_libdir}/%{name}/distribution/policies.json
@@ -80,14 +90,17 @@ PY
 %{_datadir}/icons/hicolor/symbolic/apps/zotero-symbolic.svg
 
 %changelog
+* Sat Dec 26 2026 Matrew File <elfile4138@elfile4138.moe> - 11.0.0-2
+- Use the 11.0 Linux archive and account for bundled inference and ClearKey libraries.
+
 * Sat Dec 26 2026 github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> - 11.0.0-1
 - Update to version 11.0.0.
 
 * Fri Dec 04 2026 github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> - 10.0.10-1
 - Update to version 10.0.10.
 
-* Wed Nov 11 2026 github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> - 10.0.9-1
-- Update to version 10.0.9.
+* Wed Nov 11 2026 Matrew File <elfile4138@elfile4138.moe> - 10.0.8-2
+- Retain the latest Linux release; Zotero 10.0.9 is Mac-only.
 
 * Fri Nov 06 2026 github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> - 10.0.8-1
 - Update to version 10.0.8.
