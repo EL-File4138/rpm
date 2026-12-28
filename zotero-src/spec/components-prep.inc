@@ -245,30 +245,6 @@ cp vendor-config.toml .cargo/config.toml
 find vendor -type f -name '*.rs' -exec chmod a-x {} +
 )
 
-# citeproc-rs-wasm
-mkdir -p "$component_tools/citeproc-rs-wasm"
-cp %{SOURCE154} "$component_tools/citeproc-rs-wasm/Cargo.lock"
-cp %{SOURCE155} "$component_tools/citeproc-rs-wasm/build-bindings.py"
-cp %{SOURCE156} "$component_tools/citeproc-rs-wasm/check-bindings.cjs"
-cp %{SOURCE157} "$component_tools/citeproc-rs-wasm/bundled-licenses.txt"
-cp %{SOURCE158} "$component_tools/citeproc-rs-wasm/bundled-provides.inc"
-cp %{SOURCE160} "$component_tools/citeproc-rs-wasm/modern-rust.patch"
-cp %{SOURCE161} "$component_tools/citeproc-rs-wasm/smartstring-compat.patch"
-(
-    mkdir -p "$component_sources/citeproc-rs-wasm"
-    cd "$component_sources/citeproc-rs-wasm"
-tar -xf %{SOURCE152} --strip-components=1
-mkdir rpm-lazy-transform-str
-tar -xf %{SOURCE159} -C rpm-lazy-transform-str --strip-components=1
-patch -p1 < "$component_tools/citeproc-rs-wasm/modern-rust.patch"
-patch -p1 < "$component_tools/citeproc-rs-wasm/smartstring-compat.patch"
-tar -xf %{SOURCE153}
-cp "$component_tools/citeproc-rs-wasm/Cargo.lock" Cargo.lock
-mkdir -p .cargo
-cp vendor-config.toml .cargo/config.toml
-rm .cargo/config
-)
-
 # csl-validator-wasm
 mkdir -p "$component_tools/csl-validator-wasm"
 cp %{SOURCE165} "$component_tools/csl-validator-wasm/check-validator.mjs"

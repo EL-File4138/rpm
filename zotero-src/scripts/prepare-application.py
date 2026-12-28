@@ -8,11 +8,15 @@ import shutil
 
 
 def clear_module_outputs(root):
-    directories = [root / "build/resource" / name
-                   for name in ("reader", "note-editor", "document-worker")]
+    directories = [
+        root / "build/resource" / name
+        for name in ("reader", "note-editor", "document-worker")
+    ]
     for directory in directories:
         if directory.is_symlink():
-            raise ValueError(f"Expected generated module directory, not a symlink: {directory}")
+            raise ValueError(
+                f"Expected generated module directory, not a symlink: {directory}"
+            )
     for directory in directories:
         if directory.exists():
             shutil.rmtree(directory)
@@ -20,31 +24,47 @@ def clear_module_outputs(root):
 
 def prepare(root, data):
     preload = root / "rpm-node-jobs.cjs"
-    preload.write_text("const os = require('node:os');\n"
-                       "const cpu = os.cpus()[0];\n"
-                       "os.cpus = () => [cpu];\n"
-                       "os.availableParallelism = () => 1;\n")
+    preload.write_text(
+        "const os = require('node:os');\n"
+        "const cpu = os.cpus()[0];\n"
+        "os.cpus = () => [cpu];\n"
+        "os.availableParallelism = () => 1;\n"
+    )
     for filename in ("katex.js", "katex.mjs"):
-        shutil.copyfile(data / "katex-js" / filename,
-                        root / "note-editor/node_modules/katex/dist" / filename)
+        shutil.copyfile(
+            data / "katex-js" / filename,
+            root / "note-editor/node_modules/katex/dist" / filename,
+        )
     fonts = root / "note-editor/node_modules/katex/dist/fonts"
     shutil.rmtree(fonts)
     shutil.copytree(data / "katex-js/fonts", fonts)
     mathjax = root / "reader/node_modules/mathjax-full/js"
     shutil.rmtree(mathjax)
     shutil.copytree(data / "mathjax-chtml-js/js", mathjax)
-    shutil.copyfile(data / "mathjax-chtml-js/node_modules/mhchemparser/dist/mhchemParser.js",
-                    root / "reader/node_modules/mhchemparser/dist/mhchemParser.js")
+    shutil.copyfile(
+        data / "mathjax-chtml-js/node_modules/mhchemparser/dist/mhchemParser.js",
+        root / "reader/node_modules/mhchemparser/dist/mhchemParser.js",
+    )
     for package, filename, target in (
         ("pako-js", "pako.min.js", "pako/dist/pako.min.js"),
         ("prop-types-js", "prop-types.js", "prop-types/prop-types.js"),
         ("react-intl-js", "react-intl.min.js", "react-intl/dist/react-intl.min.js"),
-        ("react-virtualized-js", "react-virtualized.js", "react-virtualized/dist/umd/react-virtualized.js"),
-        ("react-autosuggest-js", "autosuggest.min.js", "react-autosuggest/dist/dist/standalone/autosuggest.min.js"),
+        (
+            "react-virtualized-js",
+            "react-virtualized.js",
+            "react-virtualized/dist/umd/react-virtualized.js",
+        ),
+        (
+            "react-autosuggest-js",
+            "autosuggest.min.js",
+            "react-autosuggest/dist/dist/standalone/autosuggest.min.js",
+        ),
     ):
         shutil.copyfile(data / package / filename, root / "node_modules" / target)
-    for source, target in (("monaco-editor-js/vs", "resource/vs"),
-                           ("ace-js", "node_modules/ace-builds/src")):
+    for source, target in (
+        ("monaco-editor-js/vs", "resource/vs"),
+        ("ace-js", "node_modules/ace-builds/src"),
+    ):
         shutil.rmtree(root / target)
         shutil.copytree(data / source, root / target)
     for project in (root, root / "reader", root / "note-editor"):
@@ -56,7 +76,6 @@ def prepare(root, data):
         if cache.exists():
             shutil.rmtree(cache)
     for package, destination in (
-        ("citeproc-rs-wasm", "node_modules/@citeproc-rs/wasm/_zotero"),
         ("csl-validator-wasm", "node_modules/csl-validator-wasm"),
         ("monacopilot-js/core", "node_modules/@monacopilot/core/build"),
         ("monacopilot-js/monacopilot", "node_modules/monacopilot/build"),
@@ -72,7 +91,9 @@ def prepare(root, data):
     cache = root / "document-worker/node_modules/.cache/webpack"
     if cache.exists():
         shutil.rmtree(cache)
-    (root / "note-editor/node_modules/@benrbray/prosemirror-math/dist").mkdir(exist_ok=True)
+    (root / "note-editor/node_modules/@benrbray/prosemirror-math/dist").mkdir(
+        exist_ok=True
+    )
 
 
 def check(root):

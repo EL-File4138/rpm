@@ -78,12 +78,6 @@ node "$component_tools/monacopilot-js/check.mjs" dist
 node "$component_tools/source-map-mappings-wasm/check.mjs" "$component_data/source-map-mappings-wasm"/mappings.wasm
 )
 
-# citeproc-rs-wasm
-(
-    cd "$component_sources/citeproc-rs-wasm"
-node "$component_tools/citeproc-rs-wasm/check-bindings.cjs" bindings
-)
-
 # csl-validator-wasm
 (
     cd "$component_sources/csl-validator-wasm"

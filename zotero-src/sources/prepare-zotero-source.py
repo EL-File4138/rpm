@@ -14,8 +14,8 @@ import tarfile
 import tempfile
 
 
-COMMIT = "35429ad62024032e0888b6cc1b6b51f96f8a8f1d"
-VERSION = "10.0.7"
+COMMIT = "05bb14227d2a85edd805d1e2cab2faa2fdda7c6b"
+VERSION = "11.0.0"
 EXCLUDED = {
     "app/modules/zotero-word-for-mac-integration",
     "app/modules/zotero-word-for-windows-integration",
@@ -29,8 +29,18 @@ EXCLUDED = {
 def git_command(repository, *arguments):
     # git archive honors export filters. Disable LFS explicitly so it cannot
     # materialize binaries or contact a remote during an otherwise local export.
-    return ["git", "-C", str(repository), "-c", "filter.lfs.process=",
-            "-c", "filter.lfs.smudge=", "-c", "filter.lfs.required=false", *arguments]
+    return [
+        "git",
+        "-C",
+        str(repository),
+        "-c",
+        "filter.lfs.process=",
+        "-c",
+        "filter.lfs.smudge=",
+        "-c",
+        "filter.lfs.required=false",
+        *arguments,
+    ]
 
 
 def git(repository, *arguments):
@@ -40,9 +50,18 @@ def git(repository, *arguments):
 def export(repository, revision, destination, relative, records):
     records.append(f"{relative.as_posix()};{revision}\n")
     with tempfile.TemporaryFile() as archive:
-        exclusions = [f":(exclude){path}" for path in sorted(EXCLUDED)] if relative == Path(".") else []
-        subprocess.run(git_command(repository, "archive", "--format=tar", revision, "--", ".", *exclusions),
-                       stdout=archive, check=True)
+        exclusions = (
+            [f":(exclude){path}" for path in sorted(EXCLUDED)]
+            if relative == Path(".")
+            else []
+        )
+        subprocess.run(
+            git_command(
+                repository, "archive", "--format=tar", revision, "--", ".", *exclusions
+            ),
+            stdout=archive,
+            check=True,
+        )
         archive.seek(0)
         with tarfile.open(fileobj=archive) as source:
             source.extractall(destination, filter="data")
@@ -68,7 +87,7 @@ def export(repository, revision, destination, relative, records):
 
 def prepare(repository, output):
     version = git(repository, "show", f"{COMMIT}:version").decode().strip()
-    if version != f"{VERSION}.SOURCE":
+    if version != "11.0.SOURCE":
         raise ValueError(f"Unexpected version at pinned commit: {version}")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:

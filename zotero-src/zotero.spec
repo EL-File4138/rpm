@@ -1,11 +1,11 @@
-%global gecko_version 140.17.0
-%global source_commit 35429ad62024032e0888b6cc1b6b51f96f8a8f1d
+%global gecko_version 153.9.0
+%global source_commit 05bb14227d2a85edd805d1e2cab2faa2fdda7c6b
 %global __provides_exclude_from ^%{_libdir}/zotero/.*$
 %global __requires_exclude ^(libclearkey|liblgpllibs|libmozavcodec|libmozavutil|libmozgtk|libmozsandbox|libmozsqlite3|libmozwayland|libxul|libgkcodecs)\.so.*$
 
 Name:           zotero-src
-Version:        10.0.7
-Release:        2%{?dist}
+Version:        11.0.0
+Release:        1%{?dist}
 Summary:        Zotero desktop application
 
 License:        AGPL-3.0-only AND GPL-3.0-only AND MPL-2.0 AND LGPL-2.1-only AND MIT AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND ISC AND BSL-1.0 AND Zlib AND W3C AND Unicode-3.0 AND Unicode-DFS-2016 AND CC-BY-4.0 AND CC-BY-SA-3.0 AND CC0-1.0 AND OFL-1.1 AND Knuth-CTAN AND LicenseRef-Rsfs AND LicenseRef-Liberation AND (Apache-2.0 WITH LLVM-exception)
@@ -22,7 +22,6 @@ Source5:        scripts/prepare-gecko.py
 Source6:        config/gecko.mozconfig
 Source7:        scripts/prepare-application.py
 Source8:        config/zotero.desktop
-Source9:        scripts/check-citeproc-preview.cjs
 Source10:       scripts/editor-source-inputs.py
 Source11:       https://github.com/ProseMirror/prosemirror-tables/archive/a99f70855f2b3e2433bc77451fedd884305fda5b/prosemirror-tables-a99f70855f2b3e2433bc77451fedd884305fda5b.tar.gz
 # The registry gitHead is unreachable; all four implementation files match its
@@ -72,6 +71,8 @@ Source37:       https://raw.githubusercontent.com/spdx/license-list-data/v3.27.0
 # Mozilla Remote Settings OneCRL snapshot (timestamp 1793208925525).
 # https://firefox.settings.services.mozilla.com/v1/buckets/security-state/collections/onecrl/changeset?_expected=0
 Source38:       sources/onecrl-changeset.json
+# Snapshot of https://plugins.zotero.org/blocked-plugins.json
+Source39:       sources/blocked-plugins.json
 %include %{SOURCE32}
 %include %{SOURCE33}
 
@@ -300,9 +301,7 @@ Obsoletes:      zotero-libreoffice-integration < 10.0.3-2
 Requires:       java-headless >= 17
 Requires:       libreoffice-ure >= 26.2
 Requires:       mvn(net.java.dev.jna:jna)
-Requires:       mvn(com.fasterxml.jackson.core:jackson-core)
-Requires:       mvn(com.fasterxml.jackson.core:jackson-databind)
-Requires:       mvn(com.fasterxml.jackson.core:jackson-annotations)
+Requires:       mvn(com.google.code.gson:gson)
 
 %description libreoffice-integration
 LibreOffice citation integration built from Zotero's pinned integration sources,
@@ -311,6 +310,7 @@ using Fedora's Java libraries rather than copies embedded in the extension.
 %prep
 %setup -q -n zotero-%{version} -b 1 -a 2
 cp %{SOURCE38} .rpm-onecrl.json
+cp %{SOURCE39} .rpm-blocked-plugins.json
 mkdir -p .rpm-original-sources/{fluent-bundle,fluent-react,darkreader,sentencex-ts,fflate,fastest-levenshtein,sorted-btree,tinymce}
 tar -xf %{SOURCE15} --strip-components=1 -C .rpm-original-sources/fluent-bundle
 tar -xf %{SOURCE16} --strip-components=1 -C .rpm-original-sources/fluent-react
@@ -617,7 +617,6 @@ const editor = configurations.find(configuration => configuration.name === 'zote
 assert.equal(editor.optimization.minimize, false);
 assert.deepEqual(editor.optimization.minimizer, []);
 JS
-node %{SOURCE9} chrome/content/zotero/xpcom/citeprocRsBridge.js
 cmp note-editor/node_modules/@benrbray/prosemirror-math/LICENSE \
     rpm-licenses/prosemirror-math/LICENSE
 %{__python3} - <<'PY'
@@ -627,6 +626,8 @@ import hashlib
 import json
 with ZipFile("%{buildroot}%{_libdir}/zotero/app/omni.ja") as archive:
     onecrl = json.loads(Path(".rpm-onecrl.json").read_text())
+    assert json.loads(archive.read("resource/schema/plugin-blocklist/blocked-plugins.json")) == json.loads(
+        Path(".rpm-blocked-plugins.json").read_text())
     assert onecrl["changes"], "OneCRL snapshot must not be empty"
     assert json.loads(archive.read("defaults/settings/security-state/onecrl.json")) == {
         "data": onecrl["changes"], "timestamp": onecrl["timestamp"]}
@@ -675,6 +676,12 @@ test ! -e %{buildroot}%{_libdir}/zotero/updater
 %{_datadir}/zotero-libreoffice-integration/
 
 %changelog
+* Sun Dec 27 2026 Matrew File <elfile4138@elfile4138.moe> - 11.0.0-1
+- Update to Zotero 11 and Gecko 153.9 ESR with an offline plugin blocklist.
+
+* Wed Nov 11 2026 Matrew File <elfile4138@elfile4138.moe> - 10.0.8-1
+- Update to the latest Linux release with protocol-handler and reader fixes.
+
 * Sat Oct 31 2026 Matrew File <elfile4138@elfile4138.moe> - 10.0.7-2
 - Bundle the Mozilla OneCRL snapshot for offline application assembly.
 

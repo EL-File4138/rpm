@@ -108,16 +108,6 @@ Source148: packages/source-map-mappings-wasm/check.mjs#/source-map-mappings-wasm
 Source149: packages/source-map-mappings-wasm/bundled-licenses.txt#/source-map-mappings-wasm-bundled-licenses.txt
 Source150: packages/source-map-mappings-wasm/bundled-provides.inc#/source-map-mappings-wasm-bundled-provides.inc
 Source151: packages/source-map-mappings-wasm/explicit-callback-import.patch#/source-map-mappings-wasm-explicit-callback-import.patch
-Source152: https://github.com/cormacrelf/citeproc-rs/archive/2ab195a1e6f84f0ff284813ece61dc62096abbfe/citeproc-rs-2ab195a1e6f84f0ff284813ece61dc62096abbfe.tar.gz
-Source153: citeproc-rs-wasm-0.2.0-vendor.tar.xz
-Source154: packages/citeproc-rs-wasm/Cargo.lock#/citeproc-rs-wasm-Cargo.lock
-Source155: packages/citeproc-rs-wasm/build-bindings.py#/citeproc-rs-wasm-build-bindings.py
-Source156: packages/citeproc-rs-wasm/check-bindings.cjs#/citeproc-rs-wasm-check-bindings.cjs
-Source157: packages/citeproc-rs-wasm/bundled-licenses.txt#/citeproc-rs-wasm-bundled-licenses.txt
-Source158: packages/citeproc-rs-wasm/bundled-provides.inc#/citeproc-rs-wasm-bundled-provides.inc
-Source159: https://static.crates.io/crates/lazy-transform-str/lazy-transform-str-0.0.6.crate
-Source160: packages/citeproc-rs-wasm/modern-rust.patch#/citeproc-rs-wasm-modern-rust.patch
-Source161: packages/citeproc-rs-wasm/smartstring-compat.patch#/citeproc-rs-wasm-smartstring-compat.patch
 Source162: https://github.com/AbeJellinek/csl-validator-wasm/archive/4a671b4478b2022be2f77065bf7245b3d93bdf48/csl-validator-wasm-4a671b4478b2022be2f77065bf7245b3d93bdf48.tar.gz
 Source163: https://github.com/citation-style-language/schema/archive/e3ce254a72c4470a5ed3b9d23b428017d25674e9/schema-e3ce254a72c4470a5ed3b9d23b428017d25674e9.tar.gz
 Source165: packages/csl-validator-wasm/check-validator.mjs#/csl-validator-wasm-check-validator.mjs
@@ -140,5 +130,5 @@ Source183: packages/onnxruntime-web-wasm/check-runtime.mjs#/onnxruntime-web-wasm
 Source184: packages/onnxruntime-web-wasm/identity.prototxt#/onnxruntime-web-wasm-identity.prototxt
 Source185: packages/onnxruntime-web-wasm/prepare-bindings.py#/onnxruntime-web-wasm-prepare-bindings.py
 Source186: packages/onnxruntime-web-wasm/check-bindings.mjs#/onnxruntime-web-wasm-check-bindings.mjs
-Source187: https://github.com/zotero/zotero-libreoffice-integration/archive/227551c1644c6cb1156226d4db5d1b293fdb271d/zotero-libreoffice-integration-227551c1644c6cb1156226d4db5d1b293fdb271d.tar.gz
+Source187: https://github.com/zotero/zotero-libreoffice-integration/archive/2e78b1010ad49b4dde70ec9f0094b34a7b6f8965/zotero-libreoffice-integration-2e78b1010ad49b4dde70ec9f0094b34a7b6f8965.tar.gz
 Source188: packages/zotero-libreoffice-integration/prepare-extension.py#/zotero-libreoffice-integration-prepare-extension.py

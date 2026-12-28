@@ -1,5 +1,5 @@
 {
-  "version": "10.0.7",
-  "url": "https://download.copr.fedorainfracloud.org/results/el-file4138/zotero-src/srpm-builds/11234259/zotero-src-10.0.7-1.fc44.src.rpm",
-  "sha256": "6d2b732ced78726ae6318fed99a87dfb6ef8d64dc33165a27b9ccfbc416d5e76"
+  "version": "11.0.0",
+  "url": "https://download.copr.fedorainfracloud.org/results/el-file4138/zotero-src:custom:zotero11-test/srpm-builds/11603875/zotero-src-11.0.0-1.fc44.src.rpm",
+  "sha256": "654c7d5794cf0aac45a1c62abac1fd0d9ff4e4c5a4c1709c8a10f2b9f1555a2b"
 }

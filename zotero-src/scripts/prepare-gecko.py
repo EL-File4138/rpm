@@ -43,6 +43,12 @@ def replace_source(path, original, replacement):
 
 
 def prepare_compatibility(source):
+    # Fedora's WASI headers and libraries still use the wasm32-wasi directory.
+    replace_source(
+        source / "build/moz.configure/toolchain.configure",
+        '        toolchain = "wasm32-wasip1"',
+        '        toolchain = "wasm32-wasi"',
+    )
     crate = source / "third_party/rust/bindgen"
     compound = crate / "ir/comp.rs"
     # libclang 22 can return a forward declaration for a complete record type.
@@ -52,12 +58,10 @@ def prepare_compatibility(source):
                    "            cursor = definition;\n"
                    "        }")
     update_vendor_checksum(crate, compound)
-    crate = source / "third_party/rust/nss-gk-api"
-    bindings = crate / "bindings/bindings.toml"
-    replace_source(bindings, '    "SECItemStr",\n    "SECStatus",',
-                   '    "SECItemStr",\n    "SECItemType",\n    "SECStatus",')
-    update_vendor_checksum(crate, bindings)
     # Non-unified builds cannot rely on another translation unit's includes.
+    replace_source(source / "ipc/glue/SharedMemoryHandle.h",
+                   "#include <utility>",
+                   "#include <stdint.h>\n#include <utility>")
     protocol = source / "dom/webbrowserpersist/PWebBrowserPersistDocument.ipdl"
     replace_source(protocol, 'include "mozilla/dom/ReferrerInfoUtils.h";',
                    'include "mozilla/dom/PermissionMessageUtils.h";\n'
@@ -72,15 +76,6 @@ def prepare_compatibility(source):
                    "    typedef int16_t __attribute__((vector_size(16))) I16;\n"
                    "    return __builtin_ia32_vcvtph2ps256((I16)half);",
                    "    return (F)_mm256_cvtph_ps((__m128i)half);")
-    seccomp = source / "security/sandbox/chromium/sandbox/linux/system_headers/linux_seccomp.h"
-    # Read glibc's SYS_SECCOMP definition before supplying an older-libc fallback.
-    replace_source(seccomp,
-                   "#define SANDBOX_LINUX_SYSTEM_HEADERS_LINUX_SECCOMP_H_",
-                   "#define SANDBOX_LINUX_SYSTEM_HEADERS_LINUX_SECCOMP_H_\n\n#include <signal.h>")
-    pipewire = source / "third_party/libwebrtc/modules/video_capture/linux/pipewire_session.cc"
-    replace_source(pipewire, "#include <spa/pod/parser.h>",
-                    "#include <spa/pod/iter.h>\n#include <spa/pod/parser.h>")
-    prepare_rust_targets(source)
     prepare_rust_debug_symbols(source)
     prepare_rust_lto(source)
 
@@ -99,18 +94,6 @@ def prepare_rust_debug_symbols(source):
                    '    if debug_symbols:\n        debug_info = "2"',
                    '    if debug_symbols:\n'
                    '        debug_info = "1" if "-g1" in debug_symbols else "2"')
-
-
-def prepare_rust_targets(source):
-    # New Rust targets include OpenEmbedded GNU/Linux alongside unknown-vendor
-    # GNU/Linux. Autoconf's pc vendor denotes the latter, not OpenEmbedded.
-    configuration = source / "build/moz.configure/rust.configure"
-    replace_source(configuration,
-                   "        narrowed = [c for c in candidates if c.target.vendor == host_or_target.vendor]",
-                   "        vendor = host_or_target.vendor\n"
-                   '        if host_or_target.kernel == "Linux" and vendor == "pc":\n'
-                   '            vendor = "unknown"\n'
-                    "        narrowed = [c for c in candidates if c.target.vendor == vendor]")
 
 
 def prepare_debug_source_paths(source):

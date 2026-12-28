@@ -16,9 +16,7 @@ BuildRequires: java-devel >= 17
 BuildRequires: javapackages-filesystem
 BuildRequires: libreoffice-ure-common >= 26.2
 BuildRequires: mftrace
-BuildRequires: mvn(com.fasterxml.jackson.core:jackson-annotations)
-BuildRequires: mvn(com.fasterxml.jackson.core:jackson-core)
-BuildRequires: mvn(com.fasterxml.jackson.core:jackson-databind)
+BuildRequires: mvn(com.google.code.gson:gson)
 BuildRequires: mvn(net.java.dev.jna:jna)
 BuildRequires: patch
 BuildRequires: perl(JSON)

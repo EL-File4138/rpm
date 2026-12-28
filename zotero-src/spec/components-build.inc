@@ -186,29 +186,6 @@ mkdir -p "$component_licenses/source-map-mappings-wasm"
 cp -a LICENSE bundled-licenses.txt "$component_licenses/source-map-mappings-wasm"/
 )
 
-# citeproc-rs-wasm
-(
-    cd "$component_sources/citeproc-rs-wasm"
-# Native RPM linker flags do not apply to WASM; retain upstream's target flags.
-unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
-export CARGO_HOME="$PWD/cargo-home"
-export CARGO_NET_OFFLINE=true
-export CARGO_BUILD_JOBS=%{_smp_build_ncpus}
-export BINARYEN_CORES=1
-export CARGO_TARGET_DIR="$PWD/target"
-# Build in this directory to retain upstream's 8 MiB WASM stack setting.
-pushd crates/wasm
-cargo build --frozen --release --target wasm32-unknown-unknown --features console,zotero
-popd
-%{__python3} "$component_tools/citeproc-rs-wasm/build-bindings.py" target/wasm32-unknown-unknown/release/wasm.wasm bindings
-install -d "$component_data/citeproc-rs-wasm"
-install -pm 0644 bindings/citeproc_rs_wasm.js bindings/citeproc_rs_wasm_include.js \
-    bindings/citeproc_rs_wasm_bg.wasm "$component_data/citeproc-rs-wasm"/
-install -pm 0644 "$component_tools/citeproc-rs-wasm/bundled-licenses.txt" bundled-licenses.txt
-mkdir -p "$component_licenses/citeproc-rs-wasm"
-cp -a LICENSE.md bundled-licenses.txt rpm-lazy-transform-str/LICENSE-* "$component_licenses/citeproc-rs-wasm"/
-)
-
 # csl-validator-wasm
 (
     cd "$component_sources/csl-validator-wasm"
@@ -333,7 +310,7 @@ cp -a rpm-licenses "$component_licenses/onnxruntime-web-wasm"/
     cd "$component_sources/zotero-libreoffice-integration"
 %{__python3} "$component_tools/zotero-libreoffice-integration/prepare-extension.py" prepare
 classpath=
-for library in jackson-core jackson-databind jackson-annotations jna libreoffice/libreoffice; do
+for library in google-gson/gson jna libreoffice/libreoffice; do
     test -f "%{_javadir}/$library.jar"
     classpath="${classpath:+$classpath:}%{_javadir}/$library.jar"
 done
