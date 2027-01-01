@@ -3,8 +3,8 @@
 %global __provides_exclude_from ^%{_libdir}/%{name}/.*$
 
 Name:		zotero
-Version:	11.0.0
-Release:	2%{?dist}
+Version:	11.0.1
+Release:	1%{?dist}
 Summary:	Zotero desktop application
 
 License:	AGPLv3
@@ -90,6 +90,9 @@ PY
 %{_datadir}/icons/hicolor/symbolic/apps/zotero-symbolic.svg
 
 %changelog
+* Fri Jan 01 2027 github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> - 11.0.1-1
+- Update to version 11.0.1.
+
 * Sat Dec 26 2026 Matrew File <elfile4138@elfile4138.moe> - 11.0.0-2
 - Use the 11.0 Linux archive and account for bundled inference and ClearKey libraries.
 
